@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Dokumen;
 use App\Models\Layanan;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class LaporanService
 {
-    public function bangun(array $f): array
+    public function bangun(array $f, ?User $user = null): array
     {
         $terapkan = function (Builder $q) use ($f): Builder {
             return $q
@@ -24,6 +25,7 @@ class LaporanService
         };
 
         $rekap = Layanan::query()
+            ->when($user, fn ($q) => $q->untukUser($user))
             ->when($f['layanan'], fn ($q) => $q->where('kode', $f['layanan']))
             ->orderBy('nama')
             ->withCount([
@@ -34,6 +36,7 @@ class LaporanService
             ->get();
 
         $detail = Dokumen::query()
+            ->when($user, fn ($q) => $q->dapatDilihat($user))
             ->with(['layanan', 'user'])
             ->when($f['layanan'], fn ($q) => $q->whereHas('layanan', fn ($l) => $l->where('kode', $f['layanan'])));
         $terapkan($detail);

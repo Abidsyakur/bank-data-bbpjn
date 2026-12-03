@@ -5,13 +5,13 @@
 @section('content')
     @php
         $kartu = [
-            ['Total dokumen', $ringkasan['total'], route('dokumen.index'), null, null, null],
+            ['Total dokumen', $ringkasan['total'], route('dokumen.index', array_filter($filter)), null, null, null],
             ['Total pengaduan', $ringkasan['pengaduan'], null, null,
                 $ringkasan['pengaduan_berstatus'] ? $ringkasan['pengaduan_menunggu'] . ' masih menunggu' : null, null],
         ];
         if ($ringkasan['ada_status']) {
-            $kartu[] = ['Menunggu tindak lanjut', $ringkasan['menunggu'], route('dokumen.index', ['status' => 'menunggu']), 'bg-alert', null, null];
-            $kartu[] = ['Selesai', $ringkasan['selesai'], route('dokumen.index', ['status' => 'selesai']), 'bg-ok',
+            $kartu[] = ['Menunggu tindak lanjut', $ringkasan['menunggu'], route('dokumen.index', array_filter($filter + ['status' => 'menunggu'])), 'bg-alert', null, null];
+            $kartu[] = ['Selesai', $ringkasan['selesai'], route('dokumen.index', array_filter($filter + ['status' => 'selesai'])), 'bg-ok',
                 $ringkasan['persen_selesai'] !== null ? 'dari ' . $ringkasan['dipantau'] . ' dokumen yang dipantau' : null,
                 $ringkasan['persen_selesai']];
         }
@@ -24,13 +24,29 @@
                 {{ $user->isPimpinan() ? 'Rekapitulasi seluruh layanan' : 'Rekapitulasi layanan yang Anda kelola' }}
             </p>
         </div>
-        @if ($user->isPimpinan())
-            <a href="{{ route('laporan.index') }}"
-               class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-                Cetak laporan
-            </a>
-        @endif
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('dashboard.export.excel', array_filter($filter)) }}" class="rounded-md border border-line bg-white px-3 py-2 text-sm hover:bg-concrete">Export Excel</a>
+            <a href="{{ route('dashboard.export.pdf', array_filter($filter)) }}" class="rounded-md bg-accent px-3 py-2 text-sm font-semibold text-primary hover:bg-accent-dark">Export PDF</a>
+            @if ($user->isPimpinan())
+                <a href="{{ route('laporan.index') }}" class="rounded-md border border-line bg-white px-3 py-2 text-sm hover:bg-concrete">Laporan lengkap</a>
+            @endif
+        </div>
     </div>
+
+    <form method="GET" action="{{ route('dashboard') }}" class="mt-6 grid gap-3 rounded-md border border-line bg-white p-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+        <div>
+            <label for="dari" class="block text-xs font-medium text-ink/70">Dari tanggal</label>
+            <input id="dari" name="dari" type="date" value="{{ $filter['dari'] }}" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+            @error('dari') <p class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+        </div>
+        <div>
+            <label for="sampai" class="block text-xs font-medium text-ink/70">Sampai tanggal</label>
+            <input id="sampai" name="sampai" type="date" value="{{ $filter['sampai'] }}" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+            @error('sampai') <p class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+        </div>
+        <button type="submit" class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-primary">Terapkan filter</button>
+        <a href="{{ route('dashboard') }}" class="rounded-md border border-line px-4 py-2 text-center text-sm hover:bg-concrete">Reset</a>
+    </form>
 
     <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($kartu as [$label, $nilai, $url, $titik, $catatan, $persen])
@@ -51,7 +67,7 @@
 
     <section class="mt-6 rounded-md border border-line bg-white p-5" aria-labelledby="judul-bulan">
         <h2 id="judul-bulan" class="font-semibold">Dokumen per bulan</h2>
-        <p class="text-xs text-ink/60">12 bulan terakhir, berdasarkan tanggal dokumen</p>
+        <p class="text-xs text-ink/60">{{ $filter['dari'] || $filter['sampai'] ? 'Sesuai periode filter, berdasarkan tanggal dokumen' : '12 bulan terakhir, berdasarkan tanggal dokumen' }}</p>
         <div class="mt-4" style="height: 260px">
             <canvas data-config='@json($chartBulan)' role="img" aria-label="Grafik jumlah dokumen per bulan"></canvas>
         </div>
@@ -85,7 +101,7 @@
                             @foreach ($berstatus as $l)
                                 <tr class="border-b border-line last:border-0">
                                     <td class="px-4 py-2.5">
-                                        <a href="{{ route('dokumen.index', ['layanan' => $l->kode]) }}" class="underline-offset-2 hover:underline">{{ $l->nama }}</a>
+                                        <a href="{{ route('dokumen.index', array_filter($filter + ['layanan' => $l->kode])) }}" class="underline-offset-2 hover:underline">{{ $l->nama }}</a>
                                     </td>
                                     <td class="px-4 py-2.5 text-right">{{ $l->total }}</td>
                                     <td class="px-4 py-2.5 text-right">{{ $l->menunggu }}</td>
@@ -125,7 +141,7 @@
                             @foreach ($arsip as $l)
                                 <tr class="border-b border-line last:border-0">
                                     <td class="px-4 py-2.5">
-                                        <a href="{{ route('dokumen.index', ['layanan' => $l->kode]) }}" class="underline-offset-2 hover:underline">{{ $l->nama }}</a>
+                                        <a href="{{ route('dokumen.index', array_filter($filter + ['layanan' => $l->kode])) }}" class="underline-offset-2 hover:underline">{{ $l->nama }}</a>
                                     </td>
                                     <td class="px-4 py-2.5 text-right">{{ $l->total }}</td>
                                 </tr>

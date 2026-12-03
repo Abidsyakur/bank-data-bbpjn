@@ -32,10 +32,17 @@ class DokumenController extends Controller
             abort_if($layanan === null, 404);
         }
 
+        $filter = $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ], PesanValidasi::pesan(), PesanValidasi::atribut());
+        $filter = ['dari' => $filter['dari'] ?? null, 'sampai' => $filter['sampai'] ?? null];
         $kata = trim((string) $request->query('q', ''));
 
         $dasar = Dokumen::dapatDilihat($user)
             ->when($layanan, fn ($q) => $q->where('layanan_id', $layanan->id))
+            ->when($filter['dari'], fn ($q) => $q->whereDate('tanggal', '>=', $filter['dari']))
+            ->when($filter['sampai'], fn ($q) => $q->whereDate('tanggal', '<=', $filter['sampai']))
             ->when($kata !== '', function ($q) use ($kata) {
                 // Tanda ! sebagai karakter escape: % dan _ diperlakukan sebagai teks biasa di semua basis data.
                 $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $kata).'%';
@@ -62,7 +69,7 @@ class DokumenController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('dokumen.index', compact('dokumen', 'layanan', 'layananList', 'status', 'hitung', 'kata'));
+        return view('dokumen.index', compact('dokumen', 'layanan', 'layananList', 'status', 'hitung', 'kata', 'filter'));
     }
 
     public function create(Request $request): View

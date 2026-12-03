@@ -62,6 +62,7 @@ class LaporanTest extends TestCase
         $this->assertSame(2, $laporan['ringkasan']['total']);
         $this->assertSame('Perizinan', $laporan['kategori']);
         $this->assertCount(2, $laporan['dokumen']);
+        
     }
 
     public function test_tanggal_akhir_lebih_awal_dari_tanggal_mulai_ditolak(): void
@@ -91,6 +92,39 @@ class LaporanTest extends TestCase
 
         $this->assertSame(1, $laporan['ringkasan']['menunggu']);
         $this->assertSame(1, $laporan['ringkasan']['selesai']);
+    }
+
+
+    public function test_export_dashboard_tersedia_untuk_admin_dan_hanya_memuat_layanannya(): void
+    {
+        $admin = $this->buatUser('admin_pp', 'admin-export');
+        $dokumenAdmin = $this->buatDokumen($admin, 'perizinan', ['judul' => 'Data Admin', 'tanggal' => '2026-10-10']);
+        $dokumenLain = $this->buatDokumen($this->buatUser('admin_sp4n', 'admin-lain'), 'rekap_pengaduan_sp4n', ['judul' => 'Data Layanan Lain', 'tanggal' => '2026-10-10']);
+
+        $laporan = app(LaporanService::class)->bangun(
+            ['dari' => null, 'sampai' => '2026-10-31', 'layanan' => null],
+            $admin
+        );
+    
+
+        $this->assertSame(5, $laporan['ringkasan']['total']);
+
+        $this->assertCount(5, $laporan['dokumen']);
+
+        $this->assertContains(
+            $dokumenAdmin->id,
+            $laporan['dokumen']->pluck('id')->all()
+        );
+
+        $this->assertNotContains(
+            $dokumenLain->id,
+            $laporan['dokumen']->pluck('id')->all()
+        );
+
+        $this->actingAs($admin)->get('/dashboard/export/pdf?sampai=2026-10-31')->assertOk();
+        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'dashboard.pdf', 'user_id' => $admin->id]);
+        $this->get('/dashboard/export/excel?sampai=2026-10-31')->assertOk();
+        $this->assertDatabaseHas('log_aktivitas', ['aksi' => 'dashboard.excel', 'user_id' => $admin->id]);
     }
 
     public function test_unduh_pdf(): void

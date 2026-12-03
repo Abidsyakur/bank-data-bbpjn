@@ -30,6 +30,8 @@ class LabelAksi
         'backup.hapus' => 'Hapus backup',
         'backup.unggah' => 'Unggah backup',
         'restore.jalankan' => 'Pulihkan data (restore)',
+        'dashboard.pdf' => 'Unduh dashboard PDF',
+        'dashboard.excel' => 'Unduh dashboard Excel',
     ];
 
     /** Aksi yang perlu mendapat perhatian lebih saat meninjau log. */

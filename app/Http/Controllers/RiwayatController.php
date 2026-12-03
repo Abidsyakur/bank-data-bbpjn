@@ -47,3 +47,5 @@ class RiwayatController extends Controller
         ]);
     }
 }
+
+

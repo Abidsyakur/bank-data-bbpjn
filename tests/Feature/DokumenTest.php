@@ -226,4 +226,21 @@ class DokumenTest extends TestCase
 
         $this->get(route('dokumen.show', $dokumen))->assertOk()->assertSee('Judul Detail')->assertSee('NS-77')->assertSee('Tidak berlaku');
     }
+
+    public function test_filter_tanggal_daftar_dokumen_mengikuti_parameter_dashboard(): void
+    {
+        $admin = $this->pp;
+        $this->buatDokumen($admin, 'perizinan', ['judul' => 'Dokumen sebelum', 'tanggal' => '2026-09-10']);
+        $this->buatDokumen($admin, 'perizinan', ['judul' => 'Dokumen dalam', 'tanggal' => '2026-10-10']);
+        $this->buatDokumen($admin, 'perizinan', ['judul' => 'Dokumen sesudah', 'tanggal' => '2026-11-10']);
+
+        $respons = $this->actingAs($admin)
+            ->get('/dokumen?dari=2026-10-01&sampai=2026-10-31&layanan=perizinan')
+            ->assertOk();
+
+        $this->assertSame(1, $respons->viewData('hitung')['semua']);
+        $respons->assertSee('Dokumen dalam')
+            ->assertDontSee('Dokumen sebelum')
+            ->assertDontSee('Dokumen sesudah');
+    }
 }

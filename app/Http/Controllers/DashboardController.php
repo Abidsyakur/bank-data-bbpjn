@@ -7,20 +7,29 @@ use App\Models\Layanan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use App\Support\PesanValidasi;
 
 class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
     {
         $user = $request->user()->loadMissing('role');
+        $filter = $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ], PesanValidasi::pesan(), PesanValidasi::atribut());
+        $filter = ['dari' => $filter['dari'] ?? null, 'sampai' => $filter['sampai'] ?? null];
+        $terapkanTanggal = fn ($q) => $q
+            ->when($filter['dari'], fn ($x) => $x->whereDate('tanggal', '>=', $filter['dari']))
+            ->when($filter['sampai'], fn ($x) => $x->whereDate('tanggal', '<=', $filter['sampai']));
 
         // Rekap per layanan; admin hanya melihat layanan miliknya.
         $rekap = Layanan::untukUser($user)
             ->orderBy('nama')
             ->withCount([
-                'dokumen as total',
-                'dokumen as menunggu' => fn ($q) => $q->where('status', Dokumen::STATUS_MENUNGGU),
-                'dokumen as selesai' => fn ($q) => $q->where('status', Dokumen::STATUS_SELESAI),
+                'dokumen as total' => fn ($q) => $terapkanTanggal($q),
+                'dokumen as menunggu' => fn ($q) => $terapkanTanggal($q)->where('status', Dokumen::STATUS_MENUNGGU),
+                'dokumen as selesai' => fn ($q) => $terapkanTanggal($q)->where('status', Dokumen::STATUS_SELESAI),
             ])
             ->get();
 
@@ -46,8 +55,24 @@ class DashboardController extends Controller
             'arsip' => $arsip->sum('total'),
         ];
 
-        // Dokumen per bulan, 12 bulan terakhir (ekspresi tanggal menyesuaikan basis data).
-        $awal = now()->startOfMonth()->subMonths(11);
+        // Rentang grafik mengikuti filter. Jika hanya tanggal akhir diisi,
+        // grafik dimulai dari bulan dokumen paling awal yang dapat dilihat pengguna.
+        $akhir = $filter['sampai']
+            ? \Illuminate\Support\Carbon::parse($filter['sampai'])->startOfMonth()
+            : now()->startOfMonth();
+
+        if ($filter['dari']) {
+            $awal = \Illuminate\Support\Carbon::parse($filter['dari'])->startOfMonth();
+        } elseif ($filter['sampai']) {
+            $tanggalPertama = Dokumen::dapatDilihat($user)
+                ->whereDate('tanggal', '<=', $filter['sampai'])
+                ->min('tanggal');
+            $awal = $tanggalPertama
+                ? \Illuminate\Support\Carbon::parse($tanggalPertama)->startOfMonth()
+                : $akhir->copy();
+        } else {
+            $awal = now()->startOfMonth()->subMonths(11);
+        }
         $ekspresiBulan = match (DB::getDriverName()) {
             'sqlite' => "strftime('%Y-%m', tanggal)",
             'pgsql' => "to_char(tanggal, 'YYYY-MM')",
@@ -55,14 +80,17 @@ class DashboardController extends Controller
         };
 
         $perBulan = Dokumen::dapatDilihat($user)
-            ->where('tanggal', '>=', $awal->toDateString())
+            ->when($filter['dari'], fn ($q) => $q->whereDate('tanggal', '>=', $filter['dari']), fn ($q) => $q->where('tanggal', '>=', $awal->toDateString()))
+            ->when($filter['sampai'], fn ($q) => $q->whereDate('tanggal', '<=', $filter['sampai']))
             ->selectRaw("{$ekspresiBulan} as bulan, COUNT(*) as jumlah")
             ->groupBy('bulan')
             ->pluck('jumlah', 'bulan');
 
         $labelBulan = [];
         $dataBulan = [];
-        for ($i = 0; $i < 12; $i++) {
+        $akhir = $akhir->lessThan($awal) ? $awal->copy() : $akhir;
+        $jumlahBulan = (int) $awal->diffInMonths($akhir) + 1;
+        for ($i = 0; $i < $jumlahBulan; $i++) {
             $bulan = $awal->copy()->addMonths($i);
             $labelBulan[] = $bulan->locale('id')->translatedFormat('M Y');
             $dataBulan[] = (int) ($perBulan[$bulan->format('Y-m')] ?? 0);
@@ -132,6 +160,6 @@ class DashboardController extends Controller
         $tinggiStatus = max(160, 44 * $berstatus->count() + 70);
         $tinggiArsip = max(160, 44 * $arsip->count() + 50);
 
-        return view('dashboard', compact('user', 'berstatus', 'arsip', 'ringkasan', 'chartBulan', 'chartStatus', 'chartArsip', 'tinggiStatus', 'tinggiArsip'));
+        return view('dashboard', compact('user', 'filter', 'berstatus', 'arsip', 'ringkasan', 'chartBulan', 'chartStatus', 'chartArsip', 'tinggiStatus', 'tinggiArsip'));
     }
 }

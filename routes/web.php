@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardExportController;
 use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\RiwayatController;
@@ -23,6 +24,8 @@ Route::middleware(['auth', 'aktif'])->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/dashboard/export/pdf', [DashboardExportController::class, 'pdf'])->name('dashboard.export.pdf');
+    Route::get('/dashboard/export/excel', [DashboardExportController::class, 'excel'])->name('dashboard.export.excel');
 
     Route::get('/ganti-sandi', [PasswordController::class, 'edit'])->name('sandi.edit');
     Route::put('/ganti-sandi', [PasswordController::class, 'update'])->name('sandi.update');

@@ -9,6 +9,8 @@
             'layanan' => $layanan?->kode,
             'q'       => $kata !== '' ? $kata : null,
             'status'  => $s,
+            'dari'    => $filter['dari'],
+            'sampai'  => $filter['sampai'],
         ]));
         $tab = [
             ['', 'Semua', $hitung['semua'], null],
@@ -29,13 +31,23 @@
     </div>
 
     <form method="GET" action="{{ route('dokumen.index') }}" role="search"
-          class="mt-5 grid gap-3 rounded-md border border-line bg-white p-4 sm:grid-cols-[1fr_16rem_auto] sm:items-end">
+          class="mt-5 grid gap-3 rounded-md border border-line bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_16rem_1fr_1fr_auto] xl:items-end">
         @if ($status)
             <input type="hidden" name="status" value="{{ $status }}">
         @endif
         <div>
             <label for="q" class="block text-xs font-medium text-ink/70">Nomor surat atau judul</label>
             <input id="q" name="q" type="text" value="{{ $kata }}" class="{{ $input }}">
+        </div>
+        <div>
+            <label for="dari" class="block text-xs font-medium text-ink/70">Dari tanggal</label>
+            <input id="dari" name="dari" type="date" value="{{ $filter['dari'] }}" class="{{ $input }}">
+            @error('dari') <p class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
+        </div>
+        <div>
+            <label for="sampai" class="block text-xs font-medium text-ink/70">Sampai tanggal</label>
+            <input id="sampai" name="sampai" type="date" value="{{ $filter['sampai'] }}" class="{{ $input }}">
+            @error('sampai') <p class="mt-1 text-sm text-danger">{{ $message }}</p> @enderror
         </div>
         <div>
             <label for="layanan" class="block text-xs font-medium text-ink/70">Jenis layanan</label>
@@ -51,7 +63,7 @@
                     class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-primary hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
                 Cari
             </button>
-            @if ($kata !== '' || $layanan || $status)
+            @if ($kata !== '' || $layanan || $status || $filter['dari'] || $filter['sampai'])
                 <a href="{{ route('dokumen.index') }}" class="text-sm underline underline-offset-2">Atur ulang</a>
             @endif
         </div>

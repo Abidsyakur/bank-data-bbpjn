@@ -111,6 +111,44 @@ class DashboardTest extends TestCase
         $this->assertSame(3, array_sum($data), 'Dokumen di luar 12 bulan tidak dihitung.');
     }
 
+
+    public function test_filter_hanya_tanggal_akhir_menghitung_semua_data_sejak_awal(): void
+    {
+        $pp = $this->buatUser('admin_pp');
+        $this->buatDokumen($pp, 'perizinan', ['judul' => 'Dokumen lama', 'tanggal' => '2023-02-10']);
+        $this->buatDokumen($pp, 'perizinan', ['judul' => 'Dokumen terbaru', 'tanggal' => '2026-10-10']);
+        $this->buatDokumen($pp, 'perizinan', ['judul' => 'Setelah batas', 'tanggal' => '2026-11-10']);
+
+        $respons = $this->actingAs($this->buatUser('pimpinan'))
+            ->get('/dashboard?sampai=2026-10-31')->assertOk();
+
+        $this->assertSame(2, $respons->viewData('ringkasan')['total']);
+        $chart = $respons->viewData('chartBulan')['data'];
+        $this->assertStringContainsString('Feb 2023', $chart['labels'][0]);
+        $this->assertStringContainsString('Okt 2026', $chart['labels'][count($chart['labels']) - 1]);
+        $this->assertSame(2, array_sum($chart['datasets'][0]['data']));
+    }
+
+    public function test_filter_tanggal_dashboard_hanya_menghitung_layanan_admin(): void
+    {
+        $pp = $this->buatUser('admin_pp', 'pp-filter');
+        $sp4n = $this->buatUser('admin_sp4n', 'sp-filter');
+        $this->buatDokumen($pp, 'perizinan', ['tanggal' => '2026-10-10']);
+        $this->buatDokumen($sp4n, 'rekap_pengaduan_sp4n', ['tanggal' => '2026-10-10']);
+
+        $ringkasan = $this->actingAs($this->buatUser('admin_pp', 'pp-view'))
+            ->get('/dashboard?sampai=2026-10-31')->assertOk()->viewData('ringkasan');
+
+        $this->assertSame(1, $ringkasan['total']);
+    }
+
+    public function test_filter_tanggal_dashboard_menolak_rentang_terbalik(): void
+    {
+        $this->actingAs($this->buatUser('pimpinan'))
+            ->get('/dashboard?dari=2026-10-31&sampai=2026-10-01')
+            ->assertSessionHasErrors('sampai');
+    }
+
     public function test_dokumen_yang_dihapus_tidak_dihitung(): void
     {
         $dokumen = $this->buatDokumen($this->buatUser('admin_pp'), 'perizinan');
